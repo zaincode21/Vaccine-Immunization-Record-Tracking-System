@@ -1,0 +1,185 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── Tokens ───────────────────────────────────────────────────── */
+:root {
+  --paper: #FBF9F5;
+  --surface: #FFFFFF;
+  --rail: #F7F4EE;
+
+  --ink: #14211C;
+  --ink-2: #3F5148;
+  --muted: #6E7C74;
+  --faint: #97A39C;
+
+  --line: #E5E0D6;
+  --line-2: #EFEBE3;
+
+  --pine: #0E5C4A;
+  --pine-2: #0A4537;
+  --pine-tint: #EBF1EC;
+
+  --alert: #A8321E;
+  --alert-tint: #FAE8E4;
+
+  --ochre: #8A5A12;
+}
+
+/* ─── Base ─────────────────────────────────────────────────────── */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-size: 13px;
+  }
+
+  *:focus-visible {
+    @apply outline-none ring-2 ring-pine ring-offset-2 ring-offset-paper;
+  }
+
+  ::selection {
+    @apply bg-pine-tint text-pine;
+  }
+}
+
+/* ─── Buttons ──────────────────────────────────────────────────── */
+@layer components {
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-1.5 rounded-md px-3.5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-pine text-white hover:bg-pine-deep;
+  }
+  .btn-ghost {
+    @apply btn border border-line bg-surface text-ink-soft hover:border-[#D6D0C2] hover:text-ink;
+  }
+  .btn-danger {
+    @apply btn bg-alert text-white hover:opacity-90;
+  }
+  .btn-sm {
+    @apply h-7 rounded px-2.5 text-xs;
+  }
+  .icon-btn {
+    @apply inline-flex h-7 w-7 items-center justify-center rounded text-muted transition-colors hover:bg-pine-tint hover:text-pine;
+  }
+  .icon-btn-danger {
+    @apply inline-flex h-7 w-7 items-center justify-center rounded text-alert transition-colors hover:bg-alert-tint;
+  }
+
+  /* ─── Form controls ───────────────────────────────────────── */
+  .input {
+    @apply h-[38px] w-full rounded-md border border-line bg-paper px-3 text-[13px] text-ink outline-none transition placeholder:text-faint focus:border-pine focus:bg-surface focus:shadow-[0_0_0_3px_rgba(14,92,74,0.12)];
+  }
+  textarea.input {
+    @apply h-auto resize-none py-2 leading-relaxed;
+  }
+  select.input {
+    @apply pr-8;
+  }
+  .input:disabled {
+    @apply cursor-not-allowed bg-line-soft text-muted;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold text-ink-soft;
+  }
+  .label-req {
+    @apply ml-0.5 text-alert;
+  }
+  .group-label {
+    @apply mb-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-faint;
+  }
+  .field {
+    @apply flex flex-col;
+  }
+
+  /* ─── Surfaces ────────────────────────────────────────────── */
+  .panel {
+    @apply rounded-[10px] border border-line bg-surface;
+  }
+  .panel-head {
+    @apply flex h-11 items-center justify-between border-b border-line-soft px-4;
+  }
+  .panel-title {
+    @apply text-[13px] font-semibold text-ink;
+  }
+  .panel-link {
+    @apply inline-flex items-center gap-1 text-xs font-medium text-pine hover:underline;
+  }
+
+  /* ─── Typography ──────────────────────────────────────────── */
+  .page-title {
+    @apply font-serif text-[28px] font-medium leading-none tracking-[-0.015em] text-ink;
+  }
+  .section-title {
+    @apply text-[13px] font-semibold text-ink;
+  }
+  .meta {
+    @apply text-[11.5px] text-muted;
+  }
+
+  /* ─── Badges ──────────────────────────────────────────────── */
+  .badge {
+    @apply inline-flex h-5 items-center rounded px-1.5 text-[11px] font-semibold;
+  }
+  .badge-pine {
+    @apply badge bg-pine-tint text-pine;
+  }
+  .badge-green {
+    @apply badge bg-[#E7F2EA] text-[#1F6B3B];
+  }
+  .badge-red {
+    @apply badge bg-alert-tint text-alert;
+  }
+  .badge-amber {
+    @apply badge bg-[#FBF2E2] text-ochre;
+  }
+  .badge-neutral {
+    @apply badge bg-line-soft text-ink-soft;
+  }
+  .badge-mono {
+    @apply badge bg-pine-tint font-mono font-medium tracking-[0.02em] text-pine;
+  }
+
+  /* ─── Tables ──────────────────────────────────────────────── */
+  .table {
+    @apply w-full border-collapse;
+  }
+  .table th {
+    @apply h-9 whitespace-nowrap border-b border-line bg-[#FDFCFA] px-4 text-left text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted;
+  }
+  .table td {
+    @apply h-11 whitespace-nowrap border-b border-line-soft px-4 text-[13px] text-ink-soft;
+  }
+  .table tbody tr:last-child td {
+    @apply border-b-0;
+  }
+  .table tbody tr:hover td {
+    @apply bg-[#FBF9F4];
+  }
+  .table .cell-strong {
+    @apply font-semibold text-ink;
+  }
+  .table-foot {
+    @apply flex h-11 items-center justify-between border-t border-line px-4 text-xs text-muted;
+  }
+
+  /* ─── Record rows (dashboard lists) ───────────────────────── */
+  .row-line {
+    @apply flex h-11 items-center justify-between gap-3 border-b border-line-soft px-4;
+  }
+  .row-line:last-child {
+    @apply border-b-0;
+  }
+}
+
+/* ─── Utilities ────────────────────────────────────────────────── */
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
