@@ -9,13 +9,13 @@ const TABS = [
     id: 'upcoming',
     label: 'Upcoming doses',
     icon: CalendarClock,
-    description: 'Scheduled within the next 7 days',
+    description: 'Upcoming doses calculated from each patient’s birth date, dose history, and vaccine schedule',
   },
   {
     id: 'overdue',
     label: 'Overdue doses',
     icon: CircleAlert,
-    description: 'Scheduled dates that have passed',
+    description: 'Doses whose schedule-based appointment dates have passed',
   },
 ];
 

@@ -4,6 +4,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const { sequelize } = require('./models');
+const { startEmailReminderService } = require('./services/emailReminderService');
 
 const app = express();
 
@@ -39,8 +40,16 @@ sequelize.authenticate()
     console.log('✅ Database connected');
     return sequelize.sync({ alter: false });
   })
+  .then(async () => {
+    // Add the reminder fields safely to databases created before this feature.
+    await sequelize.query('ALTER TABLE "patients" ADD COLUMN IF NOT EXISTS "guardianEmail" VARCHAR(255)');
+    await sequelize.query('ALTER TABLE "appointments" ADD COLUMN IF NOT EXISTS "reminderSentAt" TIMESTAMP WITH TIME ZONE');
+  })
   .then(() => {
-    app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on http://localhost:${PORT}`);
+      startEmailReminderService();
+    });
   })
   .catch((err) => {
     console.error('❌ Database connection failed:', err.message);

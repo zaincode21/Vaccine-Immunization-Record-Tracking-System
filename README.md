@@ -57,20 +57,15 @@ If your PostgreSQL user or password is different from the defaults, note them fo
 
 ## Step 2 — Configure the Backend
 
-The backend already has a `.env` file at `backend/.env`. Open it and update the values to match your PostgreSQL setup:
+Copy `backend/.env.example` to `backend/.env`, then update the values to match your PostgreSQL and email setup:
 
-```env
-PORT=5000
-DB_HOST=localhost
-DB_PORT=5432
-DB_NAME=vcn_db
-DB_USER=postgres
-DB_PASSWORD=postgres
-JWT_SECRET=vcn_kimironko_jwt_secret_2024_change_in_production
-NODE_ENV=development
+```bash
+cp backend/.env.example backend/.env
 ```
 
 > Change `DB_USER` and `DB_PASSWORD` to match your local PostgreSQL credentials.
+
+To enable vaccine emails, configure the SMTP values above with your email provider and add a **Parent or guardian email** to each patient. After any vaccination is recorded, the backend emails the guardian with the dose given and the next scheduled vaccine or dose and date. It also sends a reminder when an appointment enters the next-month window; the appointment must still have status `scheduled`.
 
 ---
 

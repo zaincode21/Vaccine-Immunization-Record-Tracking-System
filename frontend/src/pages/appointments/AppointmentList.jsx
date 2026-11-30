@@ -8,7 +8,8 @@ import Modal from '../../components/Modal';
 import PageHeader from '../../components/PageHeader';
 import StatusPill from '../../components/StatusPill';
 import PatientPicker from '../../components/PatientPicker';
-import { formatDate, todayISO } from '../../utils/format';
+import SearchField from '../../components/SearchField';
+import { formatDate } from '../../utils/format';
 
 const EMPTY_FORM = {
   patientId: '',
@@ -36,6 +37,8 @@ const AppointmentForm = ({ appointment, onClose, onSaved }) => {
   const [vaccines, setVaccines] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [doseMessage, setDoseMessage] = useState('');
+  const [alreadyScheduled, setAlreadyScheduled] = useState(false);
 
   useEffect(() => {
     api
@@ -54,8 +57,43 @@ const AppointmentForm = ({ appointment, onClose, onSaved }) => {
     [selectedVaccine],
   );
 
+  useEffect(() => {
+    if (appointment || !form.patientId || !form.vaccineId) {
+      setDoseMessage('');
+      setAlreadyScheduled(false);
+      return undefined;
+    }
+    let active = true;
+    api.get('/appointments/next-dose', { params: { patientId: form.patientId, vaccineId: form.vaccineId } })
+      .then(({ data }) => {
+        if (!active) return;
+        if (!data.doseNumber) {
+          setAlreadyScheduled(false);
+          setDoseMessage('This patient has completed all doses for this vaccine.');
+          return;
+        }
+        setAlreadyScheduled(Boolean(data.existingAppointment));
+        setForm((prev) => ({
+          ...prev,
+          doseNumber: data.doseNumber,
+          scheduledDate: data.existingAppointment?.scheduledDate || data.recommendedDate || prev.scheduledDate,
+        }));
+        setDoseMessage(data.existingAppointment
+          ? `Next dose: Dose ${data.doseNumber}. Already scheduled for ${data.existingAppointment.scheduledDate}.`
+          : data.recommendedDate
+            ? `Next dose: Dose ${data.doseNumber}. Suggested date: ${data.recommendedDate}, calculated from the birth date or previous dose using this vaccine's schedule.`
+            : `Next dose: Dose ${data.doseNumber}. Choose a date; this vaccine has no configured timing interval.`);
+      })
+      .catch(() => active && setDoseMessage('Could not determine the next dose.'));
+    return () => { active = false; };
+  }, [appointment, form.patientId, form.vaccineId]);
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (alreadyScheduled) {
+      setError('An appointment already exists for this next dose. Edit the existing appointment instead.');
+      return;
+    }
     if (!form.patientId) {
       setError('Select a patient for this appointment.');
       return;
@@ -144,13 +182,14 @@ const AppointmentForm = ({ appointment, onClose, onSaved }) => {
                 </option>
               ))}
             </select>
+            {doseMessage && <p className="mt-1 text-xs text-muted">{doseMessage}</p>}
           </div>
 
           <div className="field">
             <label className="label" htmlFor="scheduledDate">
               Scheduled date<span className="label-req">*</span>
             </label>
-            <input className="input" type="date" min={todayISO()} required {...bind('scheduledDate')} />
+            <input className="input" type="date" required {...bind('scheduledDate')} />
           </div>
 
           <div className="field">
@@ -186,6 +225,7 @@ const AppointmentList = () => {
   const [editing, setEditing] = useState(null);
   const [toast, setToast] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [search, setSearch] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -200,6 +240,26 @@ const AppointmentList = () => {
       active = false;
     };
   }, [reloadKey]);
+
+  const filteredAppointments = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    if (!query) return appointments;
+    return appointments.filter((appointment) => {
+      const patient = appointment.patient ?? {};
+      const vaccine = appointment.vaccine ?? {};
+      const searchable = [
+        patient.firstName, patient.lastName, patient.patientNumber, patient.phone,
+        vaccine.name, appointment.doseNumber, appointment.scheduledDate, appointment.status,
+      ].join(' ').toLocaleLowerCase();
+      return searchable.includes(query);
+    });
+  }, [appointments, search]);
+
+  useEffect(() => {
+    const refresh = () => setReloadKey((key) => key + 1);
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
 
   const handleDelete = async () => {
     setDeleting(true);
@@ -262,6 +322,9 @@ const AppointmentList = () => {
       />
 
       <div className="panel mt-4 overflow-hidden">
+        <div className="border-b border-line-soft p-3">
+          <SearchField value={search} onChange={setSearch} placeholder="Search patient, vaccine, phone…" label="Search appointments" />
+        </div>
         <div className="overflow-x-auto">
           <table className="table">
             <thead>
@@ -283,15 +346,15 @@ const AppointmentList = () => {
                     Loading appointments…
                   </td>
                 </tr>
-              ) : appointments.length === 0 ? (
+              ) : filteredAppointments.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="h-32 text-center">
-                    <p className="text-[13px] font-medium text-ink">No appointments scheduled</p>
-                    <p className="mt-1 text-xs text-muted">Scheduled visits appear here.</p>
+                    <p className="text-[13px] font-medium text-ink">{search ? 'No matching appointments' : 'No appointments scheduled'}</p>
+                    <p className="mt-1 text-xs text-muted">{search ? 'Try a different patient, vaccine, or status.' : 'Scheduled visits appear here.'}</p>
                   </td>
                 </tr>
               ) : (
-                appointments.map((appointment) => (
+                filteredAppointments.map((appointment) => (
                   <tr key={appointment.id}>
                     <td className="cell-strong">
                       {appointment.patient?.firstName} {appointment.patient?.lastName}

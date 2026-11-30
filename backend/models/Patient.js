@@ -9,6 +9,7 @@ const Patient = sequelize.define('Patient', {
   dateOfBirth: { type: DataTypes.DATEONLY, allowNull: false },
   gender: { type: DataTypes.ENUM('male', 'female'), allowNull: false },
   guardianName: { type: DataTypes.STRING },
+  guardianEmail: { type: DataTypes.STRING, validate: { isEmail: true } },
   phone: { type: DataTypes.STRING },
   address: { type: DataTypes.TEXT },
 }, { tableName: 'patients', timestamps: true });

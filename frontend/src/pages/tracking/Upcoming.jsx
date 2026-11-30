@@ -3,25 +3,40 @@ import { useNavigate } from 'react-router-dom';
 import { Eye, Syringe } from 'lucide-react';
 import api from '../../api/axios';
 import Toast from '../../components/Toast';
+import Pagination from '../../components/Pagination';
 import { daysUntil, formatDate } from '../../utils/format';
+
+const LIMIT = 15;
 
 const Upcoming = () => {
   const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
-    api
-      .get('/doses/upcoming')
-      .then((res) => active && setItems(res.data ?? []))
-      .catch(() => active && setToast({ message: 'Failed to load upcoming doses', type: 'error' }))
-      .finally(() => active && setLoading(false));
+    const load = () => {
+      setLoading(true);
+      api
+        .get('/doses/upcoming', { params: { page, limit: LIMIT } })
+        .then((res) => {
+          if (!active) return;
+          setItems(res.data.items ?? []);
+          setTotal(res.data.total ?? 0);
+        })
+        .catch(() => active && setToast({ message: 'Failed to load upcoming doses', type: 'error' }))
+        .finally(() => active && setLoading(false));
+    };
+    load();
+    window.addEventListener('focus', load);
     return () => {
       active = false;
+      window.removeEventListener('focus', load);
     };
-  }, []);
+  }, [page]);
 
   return (
     <div>
@@ -30,7 +45,7 @@ const Upcoming = () => {
       <div className="panel overflow-hidden">
         <div className="panel-head">
           <h2 className="panel-title">Upcoming doses</h2>
-          <span className="text-[11.5px] text-muted">{items.length} scheduled</span>
+          <span className="text-[11.5px] text-muted">{total} scheduled</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -108,6 +123,14 @@ const Upcoming = () => {
             </tbody>
           </table>
         </div>
+        <Pagination
+          page={page}
+          totalPages={Math.max(1, Math.ceil(total / LIMIT))}
+          total={total}
+          shown={items.length}
+          entity="doses"
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

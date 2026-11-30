@@ -96,6 +96,7 @@ const VaccineForm = ({ vaccine, onClose, onSaved }) => {
               Dose interval (days)
             </label>
             <input className="input" type="number" min={0} {...bind('doseIntervalDays')} />
+            <p className="mt-1 text-xs text-muted">Used to calculate the date of each dose after Dose 1.</p>
           </div>
         </div>
 
@@ -103,7 +104,8 @@ const VaccineForm = ({ vaccine, onClose, onSaved }) => {
           <label className="label" htmlFor="recommendedAge">
             Recommended age
           </label>
-          <input className="input" placeholder="e.g. At birth, 6 weeks" {...bind('recommendedAge')} />
+          <input className="input" placeholder="e.g. At birth or 5 weeks" {...bind('recommendedAge')} />
+          <p className="mt-1 text-xs text-muted">The first appointment date is calculated from the patient’s birth date and this age.</p>
         </div>
 
         <label className="flex items-center gap-2 text-[12.5px] font-medium text-ink-soft" htmlFor="isActive">

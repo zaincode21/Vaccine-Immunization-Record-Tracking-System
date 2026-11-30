@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Users, ShieldCheck, FileText, CircleAlert } from 'lucide-react';
+import { ClipboardList, Users, ShieldCheck, FileText, CircleAlert, Download } from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import api from '../../api/axios';
 import Toast from '../../components/Toast';
 import PageHeader from '../../components/PageHeader';
@@ -41,7 +44,7 @@ const Reports = () => {
         ? api.get('/reports/vaccinations', { params: filters })
         : tab === 'patients'
           ? api.get('/reports/patients')
-          : api.get('/reports/audit');
+          : api.get('/reports/audit-logs');
 
     request
       .then((res) => active && setData(res.data ?? []))
@@ -52,6 +55,74 @@ const Reports = () => {
       active = false;
     };
   }, [tab, filters]);
+
+  const getExportContent = () => {
+    if (tab === 'patients') {
+      return {
+        title: 'Registered patients',
+        headers: ['Patient no.', 'Name', 'Date of birth', 'Gender', 'Guardian', 'Phone', 'Address', 'Registered'],
+        rows: data.map((patient) => [
+          patient.patientNumber,
+          `${patient.firstName} ${patient.lastName}`,
+          formatDate(patient.dateOfBirth),
+          patient.gender,
+          patient.guardianName || '',
+          patient.phone || '',
+          patient.address || '',
+          formatDate(patient.createdAt),
+        ]),
+      };
+    }
+    if (tab === 'audit') {
+      return {
+        title: 'Audit log',
+        headers: ['User', 'Action', 'Entity', 'Entity ID', 'Timestamp'],
+        rows: data.map((entry) => [
+          entry.user ? `${entry.user.firstName} ${entry.user.lastName}` : 'System',
+          entry.action,
+          entry.entity || '',
+          entry.entityId || '',
+          formatDateTime(entry.createdAt),
+        ]),
+      };
+    }
+    return {
+      title: 'Vaccinations by date',
+      headers: ['Patient', 'Patient no.', 'Vaccine', 'Disease prevented', 'Dose', 'Date', 'Batch no.', 'Administered by'],
+      rows: data.map((record) => [
+        `${record.patient?.firstName || ''} ${record.patient?.lastName || ''}`.trim(),
+        record.patient?.patientNumber || '',
+        record.vaccine?.name || '',
+        record.vaccine?.diseasePrevented || '',
+        `Dose ${record.doseNumber}`,
+        formatDate(record.vaccinationDate),
+        record.batchNumber || '',
+        record.administeredBy ? `${record.administeredBy.firstName} ${record.administeredBy.lastName}` : '',
+      ]),
+    };
+  };
+
+  const exportExcel = () => {
+    const { title, headers, rows } = getExportContent();
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    worksheet['!cols'] = headers.map((header, index) => ({
+      wch: Math.min(32, Math.max(header.length + 2, ...rows.map((row) => String(row[index] ?? '').length + 2))),
+    }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, title.slice(0, 31));
+    XLSX.writeFile(workbook, `${tab}-report-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  };
+
+  const exportPdf = () => {
+    const { title, headers, rows } = getExportContent();
+    const document = new jsPDF({ orientation: 'landscape' });
+    document.setFontSize(14);
+    document.text(title, 14, 14);
+    document.setFontSize(9);
+    document.text(`${rows.length} ${rows.length === 1 ? 'row' : 'rows'}`, 14, 20);
+    autoTable(document, { head: [headers], body: rows, startY: 25, styles: { fontSize: 7, cellPadding: 2 } });
+    document.save(`${tab}-report-${new Date().toISOString().slice(0, 10)}.pdf`);
+  };
 
   const renderBody = () => {
     if (loading) {
@@ -233,10 +304,20 @@ const Reports = () => {
           <h2 className="panel-title">
             {tab === 'vaccinations' ? 'Vaccinations by date' : tab === 'patients' ? 'Registered patients' : 'Audit log'}
           </h2>
-          <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted">
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            {pluralize(data.length, activeTab.singular, activeTab.entity)}
-          </span>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted">
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              {pluralize(data.length, activeTab.singular, activeTab.entity)}
+            </span>
+            <button type="button" className="btn-ghost h-8" onClick={exportExcel} disabled={loading || data.length === 0}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export Excel
+            </button>
+            <button type="button" className="btn-ghost h-8" onClick={exportPdf} disabled={loading || data.length === 0}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export PDF
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto">

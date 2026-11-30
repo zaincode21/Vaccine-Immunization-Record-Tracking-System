@@ -1,5 +1,7 @@
+const { Op } = require('sequelize');
 const { body, validationResult } = require('express-validator');
-const { VaccinationRecord, Patient, Vaccine, User } = require('../models');
+const { VaccinationRecord, Appointment, VaccinationSchedule, Patient, Vaccine, User } = require('../models');
+const { sendNextVaccineNotification } = require('../services/emailReminderService');
 
 const recordIncludes = [
   { model: Patient, as: 'patient', attributes: ['firstName', 'lastName', 'patientNumber'] },
@@ -9,8 +11,19 @@ const recordIncludes = [
 
 exports.getAll = async (req, res) => {
   try {
-    const { patientId, page = 1, limit = 20 } = req.query;
-    const where = patientId ? { patientId } : {};
+    const { patientId, search, page = 1, limit = 20 } = req.query;
+    const where = {};
+    if (patientId) where.patientId = patientId;
+    if (search?.trim()) {
+      const pattern = `%${search.trim()}%`;
+      where[Op.or] = [
+        { '$patient.firstName$': { [Op.iLike]: pattern } },
+        { '$patient.lastName$': { [Op.iLike]: pattern } },
+        { '$patient.patientNumber$': { [Op.iLike]: pattern } },
+        { '$vaccine.name$': { [Op.iLike]: pattern } },
+        { batchNumber: { [Op.iLike]: pattern } },
+      ];
+    }
 
     const { count, rows } = await VaccinationRecord.findAndCountAll({
       where,
@@ -59,6 +72,47 @@ exports.create = [
         notes: notes?.trim() || null,
         administeredById: req.user.id,
       });
+      // Keep the appointment register and dose tracking in sync with the
+      // administered dose. Only complete a matching appointment still marked scheduled.
+      const matchingAppointment = await Appointment.findOne({
+        where: { patientId, vaccineId, doseNumber: Number(doseNumber), status: 'scheduled' },
+        order: [['scheduledDate', 'ASC']],
+      });
+      if (matchingAppointment) await matchingAppointment.update({ status: 'completed' });
+      const vaccine = await Vaccine.findByPk(vaccineId);
+      const nextDoseNumber = Number(doseNumber) + 1;
+      if (vaccine && nextDoseNumber <= vaccine.numberOfDoses) {
+        const nextAppointment = await Appointment.findOne({
+          where: { patientId, vaccineId, doseNumber: nextDoseNumber, status: 'scheduled' },
+        });
+        if (nextAppointment) {
+          if (nextDoseDate && nextAppointment.notes?.startsWith('Automatically scheduled')) {
+            await nextAppointment.update({ scheduledDate: nextDoseDate });
+          }
+        } else {
+          const nextSchedule = await VaccinationSchedule.findOne({ where: { vaccineId, doseNumber: nextDoseNumber } });
+          const intervalDays = nextSchedule?.intervalFromPreviousDays || vaccine.doseIntervalDays;
+          let scheduledDate = nextDoseDate || null;
+          if (!scheduledDate && intervalDays > 0) {
+            const date = new Date(`${vaccinationDate}T00:00:00.000Z`);
+            date.setUTCDate(date.getUTCDate() + intervalDays);
+            scheduledDate = date.toISOString().slice(0, 10);
+          }
+          if (scheduledDate) {
+            await Appointment.create({
+              patientId,
+              vaccineId,
+              doseNumber: nextDoseNumber,
+              scheduledDate,
+              status: 'scheduled',
+              notes: 'Automatically scheduled after previous dose',
+            });
+          }
+        }
+      }
+      // Send the guardian the newly recorded dose and the nearest scheduled
+      // follow-up vaccine. Email problems must not fail the record operation.
+      await sendNextVaccineNotification({ patientId, vaccineId, doseNumber, vaccinationDate });
       res.locals.entityId = record.id;
       const full = await VaccinationRecord.findByPk(record.id, { include: recordIncludes });
       res.status(201).json(full);
@@ -81,5 +135,26 @@ exports.update = async (req, res) => {
     res.json(full);
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
+  }
+};
+
+exports.remove = async (req, res) => {
+  try {
+    const record = await VaccinationRecord.findByPk(req.params.id);
+    if (!record) return res.status(404).json({ message: 'Vaccination record not found' });
+
+    const { patientId, vaccineId, doseNumber } = record;
+    await record.destroy();
+    // If the record was removed as a correction, reopen any matching completed
+    // appointment so it can be followed up again.
+    const matchingAppointment = await Appointment.findOne({
+      where: { patientId, vaccineId, doseNumber, status: 'completed' },
+      order: [['scheduledDate', 'DESC']],
+    });
+    if (matchingAppointment) await matchingAppointment.update({ status: 'scheduled' });
+    res.json({ message: 'Vaccination record deleted' });
+  } catch (err) {
+    console.error('Failed to delete vaccination record:', err);
+    res.status(500).json({ message: 'Could not delete vaccination record', error: err.message });
   }
 };

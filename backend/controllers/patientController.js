@@ -1,6 +1,8 @@
 const { Op } = require('sequelize');
 const { body, validationResult } = require('express-validator');
 const { Patient, VaccinationRecord, Vaccine, User } = require('../models');
+const { ensureNextDoseAppointments } = require('../services/appointmentScheduler');
+const { buildPatientSchedule } = require('../services/patientSchedule');
 
 const generatePatientNumber = async () => {
   const count = await Patient.count();
@@ -12,6 +14,7 @@ const validate = [
   body('lastName').trim().notEmpty().withMessage('Last name required'),
   body('dateOfBirth').isDate().withMessage('Valid date of birth required'),
   body('gender').isIn(['male', 'female']).withMessage('Gender must be male or female'),
+  body('guardianEmail').optional({ nullable: true, checkFalsy: true }).isEmail().withMessage('Enter a valid guardian email'),
 ];
 
 exports.getAll = async (req, res) => {
@@ -42,6 +45,7 @@ exports.getAll = async (req, res) => {
 
 exports.getOne = async (req, res) => {
   try {
+    await ensureNextDoseAppointments(req.params.id);
     const patient = await Patient.findByPk(req.params.id, {
       include: [
         {
@@ -56,7 +60,9 @@ exports.getOne = async (req, res) => {
       ],
     });
     if (!patient) return res.status(404).json({ message: 'Patient not found' });
-    res.json(patient);
+    const result = patient.toJSON();
+    result.schedule = await buildPatientSchedule(result);
+    res.json(result);
   } catch (err) {
     res.status(500).json({ message: 'Server error', error: err.message });
   }
@@ -70,7 +76,17 @@ exports.create = [
 
     try {
       const patientNumber = await generatePatientNumber();
-      const patient = await Patient.create({ ...req.body, patientNumber });
+      const patient = await Patient.create({
+        ...req.body,
+        guardianEmail: req.body.guardianEmail?.trim() || null,
+        patientNumber,
+      });
+      try {
+        await ensureNextDoseAppointments();
+      } catch (scheduleError) {
+        // Patient registration should still succeed; tracking retries schedule generation.
+        console.error('Could not create initial dose appointments:', scheduleError.message);
+      }
       res.locals.entityId = patient.id;
       res.status(201).json(patient);
     } catch (err) {
@@ -88,7 +104,10 @@ exports.update = [
     try {
       const patient = await Patient.findByPk(req.params.id);
       if (!patient) return res.status(404).json({ message: 'Patient not found' });
-      await patient.update(req.body);
+      const guardianEmail = req.body.guardianEmail === undefined
+        ? patient.guardianEmail
+        : req.body.guardianEmail?.trim() || null;
+      await patient.update({ ...req.body, guardianEmail });
       res.json(patient);
     } catch (err) {
       res.status(500).json({ message: 'Server error', error: err.message });

@@ -3,7 +3,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Pencil, Syringe, CircleAlert } from 'lucide-react';
 import api from '../../api/axios';
 import PageHeader from '../../components/PageHeader';
-import { ageInYears, formatDate, formatLongDate, pluralize } from '../../utils/format';
+import StatusPill from '../../components/StatusPill';
+import Toast from '../../components/Toast';
+import RecordVaccineDrawer from './RecordVaccineDrawer';
+import { ageInYears, formatDate, formatLongDate, pluralize, todayISO } from '../../utils/format';
 
 const Detail = ({ label, value }) => (
   <div>
@@ -17,6 +20,9 @@ const PatientDetails = () => {
   const [patient, setPatient] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [recordingDose, setRecordingDose] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -29,7 +35,7 @@ const PatientDetails = () => {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   if (loading) {
     return (
@@ -53,9 +59,27 @@ const PatientDetails = () => {
 
   const age = ageInYears(patient.dateOfBirth);
   const records = patient.records ?? [];
+  const schedule = patient.schedule ?? [];
+  const nextDoseFor = (dose) => schedule.find(
+    (item) => item.vaccineId === dose.vaccineId && item.doseNumber === dose.doseNumber + 1,
+  );
 
   return (
     <div>
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+      {recordingDose && (
+        <RecordVaccineDrawer
+          patient={patient}
+          dose={recordingDose}
+          nextDose={nextDoseFor(recordingDose)}
+          onClose={() => setRecordingDose(null)}
+          onSaved={() => {
+            setRecordingDose(null);
+            setToast({ message: 'Vaccination recorded', type: 'success' });
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      )}
       <PageHeader
         title="Patient record"
         backTo="/patients"
@@ -84,12 +108,73 @@ const PatientDetails = () => {
           {age !== null && <span className="badge-neutral">{age} years</span>}
         </div>
 
-        <div className="mt-5 grid gap-4 border-t border-line-soft pt-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-5 grid gap-4 border-t border-line-soft pt-4 sm:grid-cols-2 lg:grid-cols-5">
           <Detail label="Date of birth" value={formatLongDate(patient.dateOfBirth)} />
           <Detail label="Parent or guardian" value={patient.guardianName} />
+          <Detail label="Guardian email" value={patient.guardianEmail} />
           <Detail label="Phone" value={patient.phone} />
           <Detail label="Address" value={patient.address} />
         </div>
+      </section>
+
+      <section className="panel mt-4 overflow-hidden">
+        <div className="panel-head">
+          <div>
+            <h2 className="panel-title">Vaccine schedule</h2>
+            <p className="mt-1 text-xs text-muted">Dose dates use the patient’s birth date and recorded dose history.</p>
+          </div>
+          <span className="text-[11.5px] text-muted">{pluralize(schedule.length, 'dose')}</span>
+        </div>
+
+        {schedule.length === 0 ? (
+          <div className="px-4 py-10 text-center">
+            <p className="text-[13px] font-medium text-ink">No vaccine schedules configured</p>
+            <p className="mt-1 text-xs text-muted">Add recommended age and dose interval details to vaccines to generate this schedule.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Vaccine</th>
+                  <th>Dose</th>
+                  <th>Target date</th>
+                  <th>Status</th>
+                  <th>Schedule type</th>
+                  <th className="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {schedule.map((item) => (
+                  <tr key={item.id}>
+                    <td className="cell-strong">{item.vaccineName}</td>
+                    <td><span className="badge-pine">Dose {item.doseNumber}</span></td>
+                    <td>{formatDate(item.scheduledDate)}</td>
+                    <td><StatusPill status={item.status} /></td>
+                    <td className="text-xs text-muted">
+                      {item.isAppointment ? 'Appointment' : item.scheduledDate ? 'Projected from schedule' : 'Needs schedule details'}
+                    </td>
+                    <td>
+                      {item.status !== 'completed' && item.scheduledDate && item.scheduledDate <= todayISO() && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            className="btn-ghost h-7 px-2 text-xs"
+                            onClick={() => setRecordingDose(item)}
+                            aria-label={`Record ${item.vaccineName} dose ${item.doseNumber}`}
+                          >
+                            <Syringe className="h-3.5 w-3.5" aria-hidden="true" />
+                            Record vaccine
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       <section className="panel mt-4 overflow-hidden">
