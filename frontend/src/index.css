@@ -183,3 +183,68 @@
     scrollbar-color: var(--line) transparent;
   }
 }
+
+/* Page-specific button colors, set by Settings → Button colors. */
+main[data-button-primary] .btn-primary {
+  background-color: var(--custom-button-primary);
+  color: #fff;
+}
+
+main[data-button-primary] .btn-primary:hover {
+  filter: brightness(0.9);
+}
+
+main[data-button-secondary] .btn-ghost {
+  border-color: var(--custom-button-secondary);
+  color: var(--custom-button-secondary);
+}
+
+main[data-button-secondary] .btn-ghost:hover {
+  background-color: color-mix(in srgb, var(--custom-button-secondary) 10%, white);
+}
+
+main[data-button-secondary] .icon-btn:not(.icon-btn-danger) {
+  color: var(--custom-button-secondary);
+}
+
+main[data-button-secondary] .icon-btn:not(.icon-btn-danger):hover {
+  background-color: color-mix(in srgb, var(--custom-button-secondary) 10%, white);
+}
+
+main[data-button-danger] .btn-danger {
+  background-color: var(--custom-button-danger);
+  color: #fff;
+}
+
+main[data-button-danger] .btn-danger:hover {
+  filter: brightness(0.9);
+}
+
+main[data-button-danger] .icon-btn-danger {
+  color: var(--custom-button-danger);
+}
+
+main[data-button-danger] .icon-btn-danger:hover {
+  background-color: color-mix(in srgb, var(--custom-button-danger) 10%, white);
+}
+
+.color-swatch {
+  display: inline-flex;
+  height: 34px;
+  width: 42px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--swatch-color);
+  cursor: pointer;
+}
+
+.color-swatch input {
+  height: 44px;
+  width: 50px;
+  cursor: pointer;
+  opacity: 0;
+}

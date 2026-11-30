@@ -14,6 +14,7 @@ import AppointmentList from './pages/appointments/AppointmentList';
 import Reports from './pages/reports/Reports';
 import UserList from './pages/users/UserList';
 import Settings from './pages/Settings';
+import ButtonColors from './pages/ButtonColors';
 
 const App = () => (
   <Routes>
@@ -34,6 +35,7 @@ const App = () => (
         <Route path="/reports" element={<Reports />} />
         <Route path="/users" element={<UserList />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/settings/buttons" element={<ButtonColors />} />
       </Route>
     </Route>
   </Routes>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, UserRound, Lock } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Check, UserRound, Lock, SwatchBook } from 'lucide-react';
 import api from '../api/axios';
 import Toast from '../components/Toast';
 import PageHeader from '../components/PageHeader';
@@ -57,7 +58,16 @@ const Settings = () => {
     <div>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      <PageHeader title="Settings" description="Your account details and password" />
+      <PageHeader
+        title="Settings"
+        description="Your account details, password, and page appearance"
+        actions={(
+          <Link to="/settings/buttons" className="btn-ghost">
+            <SwatchBook className="h-4 w-4" aria-hidden="true" />
+            Customize button colors
+          </Link>
+        )}
+      />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <form onSubmit={handleProfileSubmit} className="panel p-5">

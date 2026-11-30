@@ -46,6 +46,7 @@ const EXACT_CRUMBS = {
   '/reports': ['Reports'],
   '/users': ['User management'],
   '/settings': ['Settings'],
+  '/settings/buttons': ['Settings', 'Button colors'],
 };
 
 /**
