@@ -129,15 +129,21 @@ const sendNextVaccineNotification = async ({ patientId, vaccineId, doseNumber, v
     const nextVaccineName = nextAppointment?.vaccine?.name || 'a vaccine';
     const nextDetails = nextAppointment
       ? `Next vaccine to receive: ${nextVaccineName}. Dose: ${nextAppointment.doseNumber}. Appointment date: ${nextAppointment.scheduledDate}.`
-      : 'There is no further vaccine appointment scheduled at this time. Please contact Kimironko Health Centre to confirm the next visit.';
-    const text = `Dear ${greetingName},\n\n${childName} received ${givenVaccine?.name || 'a vaccine'}, dose ${doseNumber}, on ${vaccinationDate}. ${nextDetails}\n\nKimironko Health Centre`;
-    const html = `<p>Dear ${escapeHtml(greetingName)},</p><p><strong>${escapeHtml(childName)}</strong> received <strong>${escapeHtml(givenVaccine?.name || 'a vaccine')}</strong>, dose ${Number(doseNumber)}, on <strong>${escapeHtml(vaccinationDate)}</strong>.</p><p>${escapeHtml(nextDetails)}</p><p>Kimironko Health Centre</p>`;
+      : '';
+    const noNextDoseText = `Thank you for bringing ${childName} for vaccination. ${childName} received ${givenVaccine?.name || 'a vaccine'}, dose ${doseNumber}, on ${vaccinationDate}.`;
+    const noNextDoseHtml = `<p>Thank you for bringing <strong>${escapeHtml(childName)}</strong> for vaccination. <strong>${escapeHtml(childName)}</strong> received <strong>${escapeHtml(givenVaccine?.name || 'a vaccine')}</strong>, dose ${Number(doseNumber)}, on <strong>${escapeHtml(vaccinationDate)}</strong>.</p>`;
+    const text = `Dear ${greetingName},\n\n${nextAppointment
+      ? `${childName} received ${givenVaccine?.name || 'a vaccine'}, dose ${doseNumber}, on ${vaccinationDate}. ${nextDetails}`
+      : noNextDoseText}\n\nKimironko Health Centre`;
+    const html = `<p>Dear ${escapeHtml(greetingName)},</p>${nextAppointment
+      ? `<p><strong>${escapeHtml(childName)}</strong> received <strong>${escapeHtml(givenVaccine?.name || 'a vaccine')}</strong>, dose ${Number(doseNumber)}, on <strong>${escapeHtml(vaccinationDate)}</strong>.</p><p>${escapeHtml(nextDetails)}</p>`
+      : noNextDoseHtml}<p>Kimironko Health Centre</p>`;
     await mail.transport.sendMail({
       from: mail.from,
       to: patient.guardianEmail,
       subject: nextAppointment
         ? `Next vaccine: ${nextVaccineName} for ${childName}`
-        : `Next vaccine information for ${childName}`,
+        : `Thank you for vaccinating ${childName}`,
       text,
       html,
     });
