@@ -2,6 +2,7 @@ const { Op } = require('sequelize');
 const { body, validationResult } = require('express-validator');
 const { VaccinationRecord, Appointment, VaccinationSchedule, Patient, Vaccine, User } = require('../models');
 const { sendNextVaccineNotification } = require('../services/emailReminderService');
+const { addDoseInterval } = require('../services/scheduleDates');
 
 const recordIncludes = [
   { model: Patient, as: 'patient', attributes: ['firstName', 'lastName', 'patientNumber'] },
@@ -94,9 +95,7 @@ exports.create = [
           const intervalDays = nextSchedule?.intervalFromPreviousDays || vaccine.doseIntervalDays;
           let scheduledDate = nextDoseDate || null;
           if (!scheduledDate && intervalDays > 0) {
-            const date = new Date(`${vaccinationDate}T00:00:00.000Z`);
-            date.setUTCDate(date.getUTCDate() + intervalDays);
-            scheduledDate = date.toISOString().slice(0, 10);
+            scheduledDate = addDoseInterval(vaccinationDate, intervalDays);
           }
           if (scheduledDate) {
             await Appointment.create({

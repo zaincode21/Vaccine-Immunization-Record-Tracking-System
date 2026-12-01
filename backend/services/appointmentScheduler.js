@@ -1,4 +1,5 @@
 const { Appointment, Patient, VaccinationRecord, VaccinationSchedule, Vaccine } = require('../models');
+const { addRecommendedAgeWeeks, addDoseInterval } = require('./scheduleDates');
 
 const parseFirstDoseAgeDays = (recommendedAge = '') => {
   if (/\b(at\s+)?birth\b/i.test(recommendedAge)) return 0;
@@ -12,23 +13,18 @@ const parseFirstDoseAgeDays = (recommendedAge = '') => {
   return Math.round(amount);
 };
 
-const addDays = (isoDate, days) => {
-  const date = new Date(`${isoDate}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-};
-
 const dateForNextDose = async ({ patient, vaccine, doseNumber, previousRecord, schedule }) => {
   if (doseNumber === 1) {
-    const ageDays = schedule?.recommendedAgeWeeks != null
-      ? schedule.recommendedAgeWeeks * 7
-      : parseFirstDoseAgeDays(vaccine.recommendedAge);
-    return ageDays == null ? null : addDays(patient.dateOfBirth, ageDays);
+    if (schedule?.recommendedAgeWeeks != null) {
+      return addRecommendedAgeWeeks(patient.dateOfBirth, schedule.recommendedAgeWeeks);
+    }
+    const ageDays = parseFirstDoseAgeDays(vaccine.recommendedAge);
+    return ageDays == null ? null : addDoseInterval(patient.dateOfBirth, ageDays);
   }
 
   const intervalDays = schedule?.intervalFromPreviousDays || vaccine.doseIntervalDays;
   if (!previousRecord || intervalDays <= 0) return null;
-  return addDays(previousRecord.vaccinationDate, intervalDays);
+  return addDoseInterval(previousRecord.vaccinationDate, intervalDays);
 };
 
 /** Create at most the next dose appointment for every patient/vaccine course. */
