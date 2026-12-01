@@ -1,5 +1,6 @@
 const { body, validationResult } = require('express-validator');
 const { Appointment, VaccinationRecord, VaccinationSchedule, Patient, Vaccine } = require('../models');
+const { addDoseInterval } = require('../services/scheduleDates');
 
 const include = [
   { model: Patient, as: 'patient', attributes: ['firstName', 'lastName', 'patientNumber', 'phone'] },
@@ -67,9 +68,7 @@ exports.getNextDose = async (req, res) => {
     } else if (completedRecords[0]) {
       const intervalDays = schedule?.intervalFromPreviousDays || vaccine.doseIntervalDays;
       if (intervalDays > 0) {
-        const date = new Date(`${completedRecords[0].vaccinationDate}T00:00:00.000Z`);
-        date.setUTCDate(date.getUTCDate() + intervalDays);
-        recommendedDate = date.toISOString().slice(0, 10);
+        recommendedDate = addDoseInterval(completedRecords[0].vaccinationDate, intervalDays);
       }
     }
     const existingAppointment = doseNumber <= vaccine.numberOfDoses

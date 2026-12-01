@@ -9,7 +9,10 @@ import PageHeader from '../../components/PageHeader';
 import StatusPill from '../../components/StatusPill';
 import PatientPicker from '../../components/PatientPicker';
 import SearchField from '../../components/SearchField';
+import Pagination from '../../components/Pagination';
 import { formatDate } from '../../utils/format';
+
+const PAGE_SIZE = 15;
 
 const EMPTY_FORM = {
   patientId: '',
@@ -226,6 +229,7 @@ const AppointmentList = () => {
   const [toast, setToast] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -254,6 +258,13 @@ const AppointmentList = () => {
       return searchable.includes(query);
     });
   }, [appointments, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAppointments.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleAppointments = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE;
+    return filteredAppointments.slice(start, start + PAGE_SIZE);
+  }, [filteredAppointments, currentPage]);
 
   useEffect(() => {
     const refresh = () => setReloadKey((key) => key + 1);
@@ -323,7 +334,15 @@ const AppointmentList = () => {
 
       <div className="panel mt-4 overflow-hidden">
         <div className="border-b border-line-soft p-3">
-          <SearchField value={search} onChange={setSearch} placeholder="Search patient, vaccine, phone…" label="Search appointments" />
+          <SearchField
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setPage(1);
+            }}
+            placeholder="Search patient, vaccine, phone…"
+            label="Search appointments"
+          />
         </div>
         <div className="overflow-x-auto">
           <table className="table">
@@ -354,7 +373,7 @@ const AppointmentList = () => {
                   </td>
                 </tr>
               ) : (
-                filteredAppointments.map((appointment) => (
+                visibleAppointments.map((appointment) => (
                   <tr key={appointment.id}>
                     <td className="cell-strong">
                       {appointment.patient?.firstName} {appointment.patient?.lastName}
@@ -409,6 +428,16 @@ const AppointmentList = () => {
             </tbody>
           </table>
         </div>
+        {!loading && (
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            total={filteredAppointments.length}
+            shown={visibleAppointments.length}
+            entity="appointments"
+            onPageChange={setPage}
+          />
+        )}
       </div>
     </div>
   );
